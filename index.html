@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Computer Test — 30 Questions (30 mins)</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; padding: 0 16px; }
+  .timer { font-size: 1.4rem; font-weight: 700; margin-bottom: 8px; }
+  .penalty { color: #b03; font-weight: 600; }
+  .question { margin: 14px 0; padding: 12px; border-radius: 8px; border: 1px solid #ddd; }
+  button { padding: 10px 14px; font-size: 1rem; border-radius: 6px; margin-right: 8px; }
+</style>
+</head>
+<body>
+<h2>Computer Science Test — 30 Questions (30 Minutes)</h2>
+<div class="timer">Time left: <span id="time">30:00</span></div>
+<div>Visibility penalties: <span id="violations">0</span> (<span class="penalty" id="penalty">0</span> points deducted)</div>
+
+<form id="quizForm">
+  <input type="hidden" id="studentId" name="studentId" value="">
+  <div id="questionsContainer"></div>
+  <div style="margin-top:14px;">
+    <button type="button" id="startBtn">Start Quiz</button>
+    <button type="button" id="submitBtn" disabled>Submit Now</button>
+  </div>
+</form>
+
+<script>
+/* ========== CONFIGURATION ========== */
+const TOTAL_SECONDS = 40 * 60; // 40 minutes
+const PENALTY_PER_VIOLATION = 2; // points deducted per tab switch
+const MAX_PENALTIES = 50;
+const SUBMIT_ENDPOINT = "https://script.google.com/macros/s/AKfycbxauv-5jyLPBpEs8baDrr14FhAB-MAQYOi8TVfGZE75Fz7OmU36wiVPn7UEfkhMADVktg/exec";
+
+/* ========== QUESTION BANK (example set) ========== */
+// Add or edit these questions freely.
+const QUESTION_BANK = [
+  // 🔹 Units of Storage
+  { q: "The smallest unit of computer memory is the ____.", options: ["Bit", "Byte", "Kilobyte", "Megabyte"], correct: 0 },
+  { q: "1 Byte is equal to ____ bits.", options: ["4", "8", "16", "2"], correct: 1 },
+  { q: "Which of the following is the correct order of storage units from smallest to largest?", options: ["Byte → Bit → Kilobyte → Megabyte", "Bit → Byte → Kilobyte → Megabyte", "Bit → Kilobyte → Byte → Megabyte", "Kilobyte → Bit → Byte → Megabyte"], correct: 1 },
+  { q: "1 Kilobyte (KB) equals approximately ____ bytes.", options: ["10", "100", "1000", "1024"], correct: 3 },
+  { q: "Which of the following represents the largest size?", options: ["Megabyte", "Gigabyte", "Kilobyte", "Byte"], correct: 1 },
+
+  // 🔹 World Wide Web & Web Structure
+  { q: "The World Wide Web was invented by ____.", options: ["Charles Babbage", "Tim Berners-Lee", "Bill Gates", "Alan Turing"], correct: 1 },
+  { q: "The term WWW stands for ____.", options: ["Wide Web World", "World Web Window", "World Wide Web", "Web World Wide"], correct: 2 },
+  { q: "A web browser is used to ____.", options: ["Create web pages", "Translate languages", "View web pages", "Edit photos"], correct: 2 },
+  { q: "The structure of a website is made up of connected ____.", options: ["Documents", "Folders", "Web pages", "Databases"], correct: 2 },
+  { q: "The address of a webpage is called its ____.", options: ["URL", "HTML", "HTTP", "DNS"], correct: 0 },
+
+  // 🔹 Spreadsheet Package
+  { q: "A spreadsheet is mainly used for ____.", options: ["Drawing", "Calculation", "Typing letters", "Playing music"], correct: 1 },
+  { q: "The intersection of a row and column in a spreadsheet is called a ____.", options: ["Box", "Field", "Cell", "Table"], correct: 2 },
+  { q: "In Microsoft Excel, a cell reference like B3 means ____.", options: ["Column B, Row 3", "Row B, Column 3", "Row 3, Column 3", "Column 3, Row B"], correct: 0 },
+  { q: "A group of related cells in Excel is called a ____.", options: ["Formula", "Range", "Function", "Block"], correct: 1 },
+  { q: "A formula in a spreadsheet always begins with ____.", options: ["#", "+", "=", "$"], correct: 2 },
+
+  // 🔹 Overview of Computer System
+  { q: "A computer system is made up of ____.", options: ["Hardware only", "Software only", "Hardware and Software", "None of the above"], correct: 2 },
+  { q: "The CPU is known as the ____.", options: ["Control Point Unit", "Central Processing Unit", "Computer Power Unit", "Central Programming Unit"], correct: 1 },
+  { q: "The information processing cycle includes which steps?", options: ["Input, Process, Output, Storage", "Data, Print, Save", "Enter, Save, Exit", "Boot, Run, Shut down"], correct: 0 },
+  { q: "Temporary memory in the computer is called ____.", options: ["ROM", "RAM", "Cache", "Hard Disk"], correct: 1 },
+  { q: "Devices that display information from the computer are called ____.", options: ["Input devices", "Output devices", "Storage devices", "Processing devices"], correct: 1 },
+
+  // 🔹 Computer Hardware & Software
+  { q: "Hardware refers to ____.", options: ["Programs and instructions", "Physical parts of the computer", "Digital data", "None of these"], correct: 1 },
+  { q: "Software can be classified into ____ types.", options: ["Two", "Three", "Four", "Five"], correct: 0 },
+  { q: "The operating system is an example of ____.", options: ["Application software", "System software", "Utility software", "Firmware"], correct: 1 },
+  { q: "Which of these is an example of application software?", options: ["Windows 10", "MS Excel", "BIOS", "Linux Kernel"], correct: 1 },
+  { q: "Which software helps to protect a computer from viruses?", options: ["Driver software", "Antivirus software", "Utility software", "Application software"], correct: 1 },
+
+  // 🔹 Internet, Digital Divide & Digital Literacy
+  { q: "The Internet is best described as ____.", options: ["A single computer", "A worldwide network of computers", "A word processor", "An operating system"], correct: 1 },
+  { q: "Which of these is not needed to connect to the Internet?", options: ["Modem", "Browser", "ISP", "Printer"], correct: 3 },
+  { q: "Which of these is an example of a search engine?", options: ["Google", "Facebook", "WhatsApp", "YouTube"], correct: 0 },
+  { q: "The digital divide means ____.", options: ["Using too many devices", "Difference between rich and poor people", "Gap between those who have access to digital technology and those who do not", "People who spend too long on social media"], correct: 2 },
+  { q: "Digital literacy means ____.", options: ["Being able to read online", "Using computers and the Internet effectively and safely", "Being active on social media", "Learning programming only"], correct: 1 }
+];
+
+while (QUESTION_BANK.length < 40) {
+  QUESTION_BANK.push(...QUESTION_BANK.slice(0, 40 - QUESTION_BANK.length));
+}
+
+/* ========== STATE VARIABLES ========== */
+let secondsLeft = TOTAL_SECONDS;
+let running = false;
+let violations = 0;
+let timerInterval = null;
+let shuffledQuestions = [];
+
+/* ========== ELEMENTS ========== */
+const timeEl = document.getElementById('time');
+const violEl = document.getElementById('violations');
+const penEl = document.getElementById('penalty');
+const startBtn = document.getElementById('startBtn');
+const submitBtn = document.getElementById('submitBtn');
+const container = document.getElementById('questionsContainer');
+
+/* ========== FUNCTIONS ========== */
+function shuffle(array) {
+  for (let i = array.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [array[i], array[j]] = [array[j], array[i]];
+  }
+  return array;
+}
+
+function renderQuestions() {
+  container.innerHTML = "";
+  shuffledQuestions = shuffle([...QUESTION_BANK]).slice(0, 40);
+  shuffledQuestions.forEach((qObj, index) => {
+    const qDiv = document.createElement('div');
+    qDiv.className = "question";
+    const opts = shuffle(qObj.options.map((opt, i) => ({ text: opt, index: i })));
+    qDiv.innerHTML = `<strong>${index + 1}) ${qObj.q}</strong><br>` +
+      opts.map(o => `
+        <label>
+          <input type="radio" name="q${index}" value="${o.index}"> ${o.text}
+        </label><br>
+      `).join("");
+    container.appendChild(qDiv);
+  });
+}
+
+function startTimer() {
+  updateTimeDisplay();
+  timerInterval = setInterval(() => {
+    if (!running) return;
+    secondsLeft--;
+    if (secondsLeft <= 0) {
+      clearInterval(timerInterval);
+      autoSubmit();
+    }
+    updateTimeDisplay();
+  }, 1000);
+}
+
+function updateTimeDisplay() {
+  const m = Math.floor(secondsLeft / 60);
+  const s = secondsLeft % 60;
+  timeEl.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function computeScore() {
+  let score = 0;
+  shuffledQuestions.forEach((qObj, i) => {
+    const radios = document.getElementsByName("q" + i);
+    let selected = -1;
+    for (const r of radios) if (r.checked) selected = parseInt(r.value);
+    if (selected === qObj.correct) score += 2.5; // 2.5 * 40 = 100 total marks
+  });
+  const penaltyPoints = violations * PENALTY_PER_VIOLATION;
+  const final = Math.max(0, score - penaltyPoints);
+  return { score, penaltyPoints, final };
+}
+
+function collectAnswers() {
+  const answers = {};
+  shuffledQuestions.forEach((_, i) => {
+    const radios = document.getElementsByName("q" + i);
+    let selected = "";
+    for (const r of radios) if (r.checked) selected = r.value;
+    answers["q" + (i + 1)] = selected;
+  });
+  return answers;
+}
+
+function autoSubmit() {
+  alert("⏰ Time is up! Submitting your answers now.");
+  submitResults();
+}
+
+function submitResults() {
+  clearInterval(timerInterval);
+  running = false;
+  startBtn.disabled = true;
+  submitBtn.disabled = true;
+  const grading = computeScore();
+  const answers = collectAnswers();
+  const payload = {
+    timestamp: new Date().toISOString(),
+    studentId: document.getElementById('studentId').value,
+    answers,
+    rawScore: grading.score,
+    penalty: grading.penaltyPoints,
+    finalScore: grading.final,
+    violations
+  };
+
+  fetch(SUBMIT_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  })
+  .then(r => r.json().then(data => {
+    if (r.ok) alert(`✅ Submitted! Final score: ${grading.final}`);
+    else {
+      alert("❌ Error submitting online. A file will download — send it to your teacher.");
+      downloadResult(payload);
+    }
+  }))
+  .catch(_ => {
+    alert("⚠️ Offline detected — your result file will download. Send it to your teacher.");
+    downloadResult(payload);
+  });
+
+  Array.from(document.querySelectorAll('input')).forEach(i => i.disabled = true);
+}
+
+function downloadResult(obj) {
+  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(obj, null, 2));
+  const a = document.createElement('a');
+  a.href = dataStr;
+  a.download = `quiz_result_${obj.studentId || 'unknown'}.json`;
+  a.click();
+}
+
+/* ========== EVENT LISTENERS ========== */
+startBtn.addEventListener('click', () => {
+  if (running) return;
+  const sid = prompt("Enter your Student ID (e.g. RegNo):", "");
+  if (!sid) return alert("Student ID required to start.");
+  document.getElementById('studentId').value = sid.trim();
+  running = true;
+  startBtn.disabled = true;
+  submitBtn.disabled = false;
+  renderQuestions();
+  startTimer();
+});
+
+submitBtn.addEventListener('click', () => {
+  if (!running) return alert("Start the quiz first.");
+  if (confirm("Are you sure you want to submit now?")) submitResults();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!running) return;
+  if (document.hidden) {
+    violations++;
+    if (violations > MAX_PENALTIES) violations = MAX_PENALTIES;
+    penEl.textContent = violations * PENALTY_PER_VIOLATION;
+    violEl.textContent = violations;
+  }
+});
+</script>
+</body>
+</html>
+
